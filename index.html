@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spagnolo — Verbi (Orale + Scelta Multipla)</title>
+<style>
+  :root{
+    --bg:#0f172a; --text:#e6eefc; --muted:#9fb0d2; --line:rgba(255,255,255,.12);
+    --card:rgba(255,255,255,.05); --primary:#2563eb;
+    --okBg:rgba(22,163,74,.14); --badBg:rgba(220,38,38,.14);
+    --ok:#16a34a; --bad:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text);display:flex;justify-content:center;}
+  .wrap{width:100%;max-width:560px;padding:16px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;}
+  h1{margin:0 0 8px;font-size:18px;}
+  p{margin:6px 0;color:var(--muted);font-size:13px;line-height:1.35;}
+  .big{font-size:18px;font-weight:950;margin:8px 0;}
+  .box{border:1px solid var(--line);border-radius:14px;padding:12px;background:rgba(0,0,0,.18);margin-top:10px;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  button{width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--text);font-size:15px;font-weight:900;cursor:pointer;}
+  button.primary{background:var(--primary);}
+  button:disabled{opacity:.55;cursor:not-allowed;}
+  .opt{width:100%;text-align:left;margin-top:10px;}
+  .opt.correct{border-color:rgba(22,163,74,.7);background:var(--okBg);}
+  .opt.wrong{border-color:rgba(220,38,38,.7);background:var(--badBg);}
+  .fb{margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font-size:13px;line-height:1.35;}
+  .fb.ok{border-color:rgba(22,163,74,.7);background:var(--okBg);color:#d7ffe6;}
+  .fb.bad{border-color:rgba(220,38,38,.7);background:var(--badBg);color:#ffd7dc;}
+  .tag{display:inline-block;padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:900;background:rgba(255,255,255,.03);}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;margin:0;}
+  .tiny{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Interrogazione “simulata” (Spagnolo)</h1>
+    <p>
+      Leggi la consegna ad alta voce, scegli la coniugazione corretta e poi leggi la risposta giusta.
+      Nessun microfono, zero setup.
+    </p>
+
+    <div class="box">
+      <div class="tag" id="countTag">Domanda 0</div>
+      <div class="big" id="prompt">Premi “Nuova domanda”</div>
+      <p class="tiny" id="hint"></p>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="newBtn">Nuova domanda 🎲</button>
+      <button id="readBtn" disabled>Leggi la risposta ✅</button>
+    </div>
+
+    <div class="box">
+      <div id="options"></div>
+      <div id="fb" class="fb" style="display:none;"></div>
+      <p class="mono" id="readLine"></p>
+    </div>
+
+    <p class="tiny">
+      Suggerimento: fate 10 domande di fila. Se sbaglia, ripete la forma corretta 3 volte a voce.
+    </p>
+  </div>
+
+  <div class="card">
+    <h1>Verbi inclusi</h1>
+    <p class="mono" id="verbsList"></p>
+  </div>
+</div>
+
+<script>
+/* =========================
+   VERBI + FORME (4 tempi)
+   ========================= */
+
+const persons = [
+  { i:0, label:"yo" },
+  { i:1, label:"tú" },
+  { i:2, label:"él/ella/usted" },
+  { i:3, label:"nosotros/as" },
+  { i:4, label:"vosotros/as" },
+  { i:5, label:"ellos/ellas/ustedes" }
+];
+
+const tenses = [
+  { key:"presente", label:"Presente indicativo" },
+  { key:"perfecto", label:"Pretérito perfecto (passato prossimo)" },
+  { key:"futuro", label:"Futuro simple" },
+  { key:"indef", label:"Pretérito indefinido (passato remoto)" }
+];
+
+// Set verbi: regolari + irregolari principali (standard per 3ª media)
+const verbs = {
+  // regolari modello
+  hablar: {
+    presente:["hablo","hablas","habla","hablamos","habláis","hablan"],
+    perfecto:["he hablado","has hablado","ha hablado","hemos hablado","habéis hablado","han hablado"],
+    futuro:["hablaré","hablarás","hablará","hablaremos","hablaréis","hablarán"],
+    indef:["hablé","hablaste","habló","hablamos","hablasteis","hablaron"]
+  },
+  comer: {
+    presente:["como","comes","come","comemos","coméis","comen"],
+    perfecto:["he comido","has comido","ha comido","hemos comido","habéis comido","han comido"],
+    futuro:["comeré","comerás","comerá","comeremos","comeréis","comerán"],
+    indef:["comí","comiste","comió","comimos","comisteis","comieron"]
+  },
+  vivir: {
+    presente:["vivo","vives","vive","vivimos","vivís","viven"],
+    perfecto:["he vivido","has vivido","ha vivido","hemos vivido","habéis vivido","han vivido"],
+    futuro:["viviré","vivirás","vivirá","viviremos","viviréis","vivirán"],
+    indef:["viví","viviste","vivió","vivimos","vivisteis","vivieron"]
+  },
+
+  // irregolari principali
+  ser: {
+    presente:["soy","eres","es","somos","sois","son"],
+    perfecto:["he sido","has sido","ha sido","hemos sido","habéis sido","han sido"],
+    futuro:["seré","serás","será","seremos","seréis","serán"],
+    indef:["fui","fuiste","fue","fuimos","fuisteis","fueron"]
+  },
+  estar: {
+    presente:["estoy","estás","está","estamos","estáis","están"],
+    perfecto:["he estado","has estado","ha estado","hemos estado","habéis estado","han estado"],
+    futuro:["estaré","estarás","estará","estaremos","estaréis","estarán"],
+    indef:["estuve","estuviste","estuvo","estuvimos","estuvisteis","estuvieron"]
+  },
+  ir: {
+    presente:["voy","vas","va","vamos","vais","van"],
+    perfecto:["he ido","has ido","ha ido","hemos ido","habéis ido","han ido"],
+    futuro:["iré","irás","irá","iremos","iréis","irán"],
+    indef:["fui","fuiste","fue","fuimos","fuisteis","fueron"]
+  },
+  tener: {
+    presente:["tengo","tienes","tiene","tenemos","tenéis","tienen"],
+    perfecto:["he tenido","has tenido","ha tenido","hemos tenido","habéis tenido","han tenido"],
+    futuro:["tendré","tendrás","tendrá","tendremos","tendréis","tendrán"],
+    indef:["tuve","tuviste","tuvo","tuvimos","tuvisteis","tuvieron"]
+  },
+  venir: {
+    presente:["vengo","vienes","viene","venimos","venís","vienen"],
+    perfecto:["he venido","has venido","ha venido","hemos venido","habéis venido","han venido"],
+    futuro:["vendré","vendrás","vendrá","vendremos","vendréis","vendrán"],
+    indef:["vine","viniste","vino","vinimos","vinisteis","vinieron"]
+  },
+  hacer: {
+    presente:["hago","haces","hace","hacemos","hacéis","hacen"],
+    perfecto:["he hecho","has hecho","ha hecho","hemos hecho","habéis hecho","han hecho"],
+    futuro:["haré","harás","hará","haremos","haréis","harán"],
+    indef:["hice","hiciste","hizo","hicimos","hicisteis","hicieron"]
+  },
+  decir: {
+    presente:["digo","dices","dice","decimos","decís","dicen"],
+    perfecto:["he dicho","has dicho","ha dicho","hemos dicho","habéis dicho","han dicho"],
+    futuro:["diré","dirás","dirá","diremos","diréis","dirán"],
+    indef:["dije","dijiste","dijo","dijimos","dijisteis","dijeron"]
+  },
+  poder: {
+    presente:["puedo","puedes","puede","podemos","podéis","pueden"],
+    perfecto:["he podido","has podido","ha podido","hemos podido","habéis podido","han podido"],
+    futuro:["podré","podrás","podrá","podremos","podréis","podrán"],
+    indef:["pude","pudiste","pudo","pudimos","pudisteis","pudieron"]
+  },
+  querer: {
+    presente:["quiero","quieres","quiere","queremos","queréis","quieren"],
+    perfecto:["he querido","has querido","ha querido","hemos querido","habéis querido","han querido"],
+    futuro:["querré","querrás","querrá","querremos","querréis","querrán"],
+    indef:["quise","quisiste","quiso","quisimos","quisisteis","quisieron"]
+  }
+};
+
+// UI refs
+const promptEl = document.getElementById("prompt");
+const hintEl = document.getElementById("hint");
+const optionsEl = document.getElementById("options");
+const fbEl = document.getElementById("fb");
+const readLineEl = document.getElementById("readLine");
+const newBtn = document.getElementById("newBtn");
+const readBtn = document.getElementById("readBtn");
+const countTag = document.getElementById("countTag");
+const verbsList = document.getElementById("verbsList");
+
+// list verbs
+verbsList.textContent = Object.keys(verbs).sort().map(v => `- ${v}`).join("\n");
+
+// state
+let current = null;
+let count = 0;
+let answered = false;
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+function makeDistractors(correct, allForms){
+  // pick 3 different wrong options
+  const pool = allForms.filter(x => x !== correct);
+  const picked = [];
+  while(picked.length < 3 && pool.length){
+    const x = pool[Math.floor(Math.random()*pool.length)];
+    if(!picked.includes(x)) picked.push(x);
+  }
+  // fallback: if pool small (unlikely), add random garbage? no -> keep fewer, but should not happen here.
+  return picked;
+}
+
+function newQuestion(){
+  const verbName = pick(Object.keys(verbs));
+  const tense = pick(tenses);
+  const person = pick(persons);
+
+  const correct = verbs[verbName][tense.key][person.i];
+
+  // build distractor pool from SAME tense across other verbs and persons
+  const allForms = [];
+  for(const v of Object.keys(verbs)){
+    for(const p of persons){
+      allForms.push(verbs[v][tense.key][p.i]);
+    }
+  }
+
+  const wrongs = makeDistractors(correct, allForms);
+  const opts = shuffle([correct, ...wrongs]);
+
+  current = { verbName, tense, person, correct, opts };
+  answered = false;
+  count += 1;
+
+  countTag.textContent = `Domanda ${count}`;
+  promptEl.textContent = `Coniuga: ${verbName} — ${tense.label} — ${person.label}`;
+  hintEl.textContent = `Leggila a voce. Poi scegli l’opzione corretta.`;
+  fbEl.style.display = "none";
+  fbEl.className = "fb";
+  fbEl.textContent = "";
+  readLineEl.textContent = "";
+  readBtn.disabled = true;
+
+  renderOptions();
+}
+
+function renderOptions(){
+  optionsEl.innerHTML = "";
+  current.opts.forEach(opt => {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = opt;
+    b.onclick = () => choose(opt, b);
+    optionsEl.appendChild(b);
+  });
+}
+
+function disableAll(){
+  const btns = optionsEl.querySelectorAll("button");
+  btns.forEach(b => b.disabled = true);
+  return btns;
+}
+
+function choose(selected, btn){
+  if(answered) return;
+  answered = true;
+
+  const btns = disableAll();
+  // mark correct and wrong
+  btns.forEach(b => {
+    if(b.textContent === current.correct) b.classList.add("correct");
+  });
+  if(selected !== current.correct){
+    btn.classList.add("wrong");
+  }
+
+  const ok = (selected === current.correct);
+  fbEl.style.display = "block";
+  fbEl.className = "fb " + (ok ? "ok" : "bad");
+
+  // spiegazione rapida "da orale"
+  const exp = ok
+    ? `Giusto: ${current.person.label} → ${current.correct}.`
+    : `Sbagliato. La forma corretta è: ${current.person.label} → ${current.correct}.`;
+
+  // mini regola per tempo (1 frase)
+  const why =
+    current.tense.key === "presente" ? "Presente: desinenze regolari o forma irregolare da memorizzare."
+    : current.tense.key === "perfecto" ? "Perfecto: haber (he/has/ha…) + participio."
+    : current.tense.key === "futuro" ? "Futuro: infinito + -é, -ás, -á, -emos, -éis, -án (o radice irregolare)."
+    : "Indefinido: passato concluso; attenzione alle forme irregolari (fui, tuve, hice, estuve, dije…).";
+
+  fbEl.innerHTML = `<strong>${ok ? "✅ GIUSTO" : "❌ SBAGLIATO"}</strong><br>${exp}<br><span style="color:rgba(255,255,255,.75)">${why}</span>`;
+
+  readBtn.disabled = false;
+}
+
+function readAnswer(){
+  if(!current) return;
+  readLineEl.textContent = `Leggi a voce: "${current.person.label} ${current.correct}"`;
+}
+
+newBtn.addEventListener("click", newQuestion);
+readBtn.addEventListener("click", readAnswer);
+</script>
+</body>
+</html>
